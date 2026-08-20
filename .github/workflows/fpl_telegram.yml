@@ -1,13 +1,14 @@
 name: FPL Telegram Weekly Summary
 
 on:
-  # Runs daily; the script only posts inside the pre-deadline window
+  # Twice daily so each GW is caught inside the 12–48h pre-deadline window
   schedule:
-    - cron: "0 9 * * *"  # 09:00 UTC every day
+    - cron: "0 9 * * *"   # 09:00 UTC
+    - cron: "0 18 * * *"  # 18:00 UTC
   workflow_dispatch:
     inputs:
       force:
-        description: "Force send even outside the pre-deadline window"
+        description: "Force send even outside the pre-deadline window / once-per-GW guard"
         required: false
         default: "false"
         type: choice
@@ -42,7 +43,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r fpl_telegram/requirements.txt
 
-      - name: Run FPL Telegram summary
+      - name: Cache once-per-GW state
+        uses: actions/cache@v4
+        with:
+          path: fpl_telegram/.last_posted.json
+          key: fpl-telegram-state-${{ github.repository }}
+          restore-keys: |
+            fpl-telegram-state-
+
+      - name: Run FPL Telegram summary (transfers + chips)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

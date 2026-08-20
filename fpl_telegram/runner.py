@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from .analysis import build_weekly_summary
 from .config import Settings
@@ -27,28 +27,28 @@ def configure_logging(level: str) -> None:
 
 def should_post_now(settings: Settings, deadline: datetime | None) -> bool:
     """
-    Return True if we are inside the window ~HOURS_BEFORE_DEADLINE before the
-    next GW deadline (default 36h, i.e. 24–48h range).
+    Return True when we are inside the auto-send window before the next GW
+    deadline.
 
-    Window: [deadline - hours_before - 6h, deadline - hours_before + 6h]
-    so a daily cron can catch the right day.
+    Default window: between 12h and (HOURS_BEFORE_DEADLINE + 12) hours before
+    the deadline (≈12–48h when HOURS_BEFORE_DEADLINE=36). Combined with
+    once-per-GW state this yields one automatic post each gameweek.
     """
     if deadline is None:
         logger.warning("No upcoming deadline; allowing post.")
         return True
 
     now = datetime.now(timezone.utc)
-    center = deadline - timedelta(hours=settings.hours_before_deadline)
-    window_start = center - timedelta(hours=6)
-    window_end = center + timedelta(hours=6)
-
-    in_window = window_start <= now <= window_end
+    hours_left = (deadline - now).total_seconds() / 3600.0
+    window_max = float(settings.hours_before_deadline) + 12.0
+    window_min = 12.0
+    in_window = window_min <= hours_left <= window_max
     logger.info(
-        "Deadline=%s | window=%s → %s | now=%s | in_window=%s",
+        "Deadline=%s | hours_left=%.1f | window=%.0f–%.0fh | in_window=%s",
         deadline.isoformat(),
-        window_start.isoformat(),
-        window_end.isoformat(),
-        now.isoformat(),
+        hours_left,
+        window_min,
+        window_max,
         in_window,
     )
     return in_window
@@ -64,6 +64,8 @@ def run_summary(
 
     Returns the formatted HTML message (useful for dry-run / CI logs).
     """
+    from .state import already_posted_for_event, mark_posted
+
     settings = settings or Settings.from_env(require_telegram=not force)
 
     with FPLClient(
@@ -98,11 +100,20 @@ def run_summary(
     message = format_summary_html(summary)
     logger.info("Summary built for %s → %s", summary.context.finished_name, summary.context.upcoming_name)
 
+    upcoming_id = summary.context.upcoming_event_id
+
     if not force and not should_post_now(settings, summary.context.upcoming_deadline):
         logger.info(
-            "Outside the pre-deadline window (%sh ±6h). Skipping Telegram send. "
-            "Use --force to override.",
-            settings.hours_before_deadline,
+            "Outside the pre-deadline auto-send window. Skipping Telegram send. "
+            "Use --force to override."
+        )
+        return message
+
+    if not force and already_posted_for_event(upcoming_id):
+        logger.info(
+            "Already posted for upcoming event_id=%s this gameweek. Skipping. "
+            "Use --force to resend.",
+            upcoming_id,
         )
         return message
 
@@ -113,6 +124,7 @@ def run_summary(
     notifier = TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id)
     try:
         notifier.send_summary(summary)
+        mark_posted(upcoming_id)
         logger.info("Telegram message sent successfully.")
     finally:
         notifier.close()

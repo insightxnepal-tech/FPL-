@@ -18,9 +18,10 @@ logger = logging.getLogger(__name__)
 
 def start_scheduler(settings: Settings) -> None:
     """
-    Check once per day (default 09:00 UTC) whether we are inside the
-    pre-deadline window and post if so.
+    Check twice daily (09:00 and 18:00 UTC) whether to auto-post the
+    transfers + chips briefing for the upcoming gameweek.
 
+    Posts at most once per upcoming event id (see state.py).
     Also runs an immediate check on startup.
     """
     scheduler = BackgroundScheduler(timezone="UTC")
@@ -32,19 +33,19 @@ def start_scheduler(settings: Settings) -> None:
         except Exception:
             logger.exception("Scheduled summary job failed")
 
-    # Daily at 09:00 UTC — catches the ~36h-before-deadline window
-    scheduler.add_job(
-        job,
-        CronTrigger(hour=9, minute=0),
-        id="fpl_weekly_summary",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
+    for hour, job_id in ((9, "fpl_weekly_morning"), (18, "fpl_weekly_evening")):
+        scheduler.add_job(
+            job,
+            CronTrigger(hour=hour, minute=0),
+            id=job_id,
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
     scheduler.start()
     logger.info(
-        "APScheduler started (daily 09:00 UTC, window=%sh before deadline).",
-        settings.hours_before_deadline,
+        "APScheduler started (09:00 & 18:00 UTC). Auto-window ≈12–%sh before deadline.",
+        settings.hours_before_deadline + 12,
     )
 
     # Immediate first pass

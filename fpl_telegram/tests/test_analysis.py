@@ -189,6 +189,7 @@ class ScoringTests(unittest.TestCase):
         self.assertIn("Saka", html)
         self.assertIn("Top Transfer Recommendations", html)
         self.assertIn("Next Gameweek Deadline", html)
+        self.assertIn("Chip Suggestions", html)
 
 
 if __name__ == "__main__":

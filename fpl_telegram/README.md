@@ -86,30 +86,28 @@ python -m fpl_telegram --force
 Without `--force`, the script only sends when “now” falls in a ±6h window centered on  
 `deadline − HOURS_BEFORE_DEADLINE` (default 36h → roughly 24–48h before kickoff deadline).
 
-## Scheduling options
+## Automation (every gameweek)
 
-### Option A — GitHub Actions (recommended)
+The bot auto-sends **transfers + chip suggestions** once per upcoming GW when:
 
-1. Repo → **Settings → Secrets and variables → Actions**
-2. Add secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
-3. Workflow file: `.github/workflows/fpl_telegram.yml`
-4. Runs daily at **09:00 UTC**; the script no-ops outside the pre-deadline window
-5. Manual run: **Actions → FPL Telegram Weekly Summary → Run workflow**  
-   (optional `force=true` / `dry_run=true`)
+1. Now is **12–48 hours** before the next deadline (tunable via `HOURS_BEFORE_DEADLINE`)
+2. It has **not already posted** for that upcoming event id
 
-### Option B — APScheduler (long-running process)
+Run forever locally:
 
 ```bash
-python -m fpl_telegram --schedule
+python3 -m fpl_telegram --schedule
 ```
 
-Checks once on startup, then every day at 09:00 UTC. Suitable for a small VPS / Docker sidecar.
+Or use GitHub Actions (`.github/workflows/fpl_telegram.yml`) twice daily at 09:00 and 18:00 UTC. Add repo secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 
-### Option C — system cron
+Force a send anytime:
 
-```cron
-0 9 * * * cd /path/to/repo && /path/to/.venv/bin/python -m fpl_telegram >> /var/log/fpl_telegram.log 2>&1
+```bash
+python3 -m fpl_telegram --force
 ```
+
+Chip guidance covers **TC / BB / FH / WC** (HOLD / CONSIDER / STRONG), including DGW/BGW detection from fixtures.
 
 ## Message preview
 

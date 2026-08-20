@@ -50,6 +50,7 @@ class WeeklySummary:
     top_by_position: dict[str, PlayerSnapshot]
     dream_team: list[PlayerSnapshot]
     transfer_targets: list[PlayerSnapshot]
+    chip_advice: list | None = None
 
 
 def _parse_deadline(raw: str | None) -> datetime | None:
@@ -359,6 +360,8 @@ def build_weekly_summary(
     fixtures: list[dict[str, Any]],
     transfer_limit: int = 5,
 ) -> WeeklySummary:
+    from .chips import recommend_chips
+
     events = bootstrap.get("events") or []
     elements = bootstrap.get("elements") or []
     teams = _team_lookup(bootstrap.get("teams") or [])
@@ -369,6 +372,15 @@ def build_weekly_summary(
 
     fdr = build_upcoming_fdr(fixtures, context.upcoming_event_id, teams)
     transfers = recommend_transfers(elements, teams, fdr, limit=transfer_limit)
+    chips = recommend_chips(
+        context,
+        events,
+        fixtures,
+        transfers,
+        elements,
+        teams,
+        fdr,
+    )
 
     return WeeklySummary(
         context=context,
@@ -376,4 +388,5 @@ def build_weekly_summary(
         top_by_position=top_by_pos,
         dream_team=dream,
         transfer_targets=transfers,
+        chip_advice=chips,
     )

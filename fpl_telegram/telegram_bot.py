@@ -10,6 +10,7 @@ from typing import Any
 import requests
 
 from .analysis import WeeklySummary
+from .chips import ChipAdvice
 
 logger = logging.getLogger(__name__)
 
@@ -119,12 +120,29 @@ def format_summary_html(summary: WeeklySummary) -> str:
                 f"In {p.transfers_in_event:,}"
             )
 
+    # Chip suggestions
+    lines.append("")
+    lines.append("🎰 <b>Chip Suggestions</b>")
+    chip_advice = summary.chip_advice or []
+    if not chip_advice:
+        lines.append("  No chip guidance available.")
+    else:
+        icons = {"HOLD": "⏸", "CONSIDER": "🤔", "STRONG": "🔥"}
+        for advice in chip_advice:
+            a: ChipAdvice = advice
+            mark = icons.get(a.verdict, "•")
+            lines.append(
+                f"{mark} <b>{_esc(a.chip)}</b> — <b>{_esc(a.verdict)}</b>: {_esc(a.reason)}"
+            )
+            if a.focus:
+                lines.append(f"   ↳ {_esc(a.focus)}")
+
     # Deadline
     lines.append("")
     lines.append(f"⏰ <b>Next Gameweek Deadline ({_esc(ctx.upcoming_name)}):</b>")
     lines.append(f"   {_deadline_countdown(ctx.upcoming_deadline)}")
     lines.append("")
-    lines.append("<i>Automated FPL summary · Not financial advice 😉</i>")
+    lines.append("<i>Auto-sent each GW · transfers + chips · Not financial advice</i>")
 
     return "\n".join(lines)
 
