@@ -1,0 +1,62 @@
+name: FPL Telegram Weekly Summary
+
+on:
+  # Runs daily; the script only posts inside the pre-deadline window
+  schedule:
+    - cron: "0 9 * * *"  # 09:00 UTC every day
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force send even outside the pre-deadline window"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      dry_run:
+        description: "Build message but do not call Telegram"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  send-summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: fpl_telegram/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r fpl_telegram/requirements.txt
+
+      - name: Run FPL Telegram summary
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FPL_USER_AGENT: FPL-Telegram-Bot/1.0 (+GitHub-Actions)
+          HOURS_BEFORE_DEADLINE: "36"
+          TOP_TRANSFER_COUNT: "5"
+          LOG_LEVEL: INFO
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python -m fpl_telegram $ARGS
