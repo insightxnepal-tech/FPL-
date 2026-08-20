@@ -39,3 +39,7 @@ django_etl/staticfiles/
 
 # Celery
 celerybeat-schedule
+
+# FPL Telegram bot local state / secrets
+fpl_telegram/.last_posted.json
+fpl_telegram/.env
